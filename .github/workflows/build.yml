@@ -50,10 +50,11 @@ jobs:
             -b common-android15-6.6
           repo sync -c -j$(nproc) --no-tags --no-clone-bundle
 
-      - name: Overlay Samsung kernel & vendor sources
+      - name: Overlay Samsung kernel-6.6, device modules & vendor sources
         run: |
+          mkdir -p aosp_k66/kernel-6.6 aosp_k66/kernel_device_modules-6.6 aosp_k66/vendor/mediatek/kernel_modules
+          rsync -a samsung_src/kernel-6.6/ aosp_k66/kernel-6.6/
           rsync -a samsung_src/kernel/kernel_device_modules-6.6/ aosp_k66/kernel_device_modules-6.6/
-          mkdir -p aosp_k66/vendor/mediatek/kernel_modules
           if [ -d samsung_src/kernel/vendor/mediatek/kernel_modules ]; then
             rsync -a samsung_src/kernel/vendor/mediatek/kernel_modules/ aosp_k66/vendor/mediatek/kernel_modules/
           elif [ -d samsung_src/vendor/mediatek/kernel_modules ]; then
@@ -62,6 +63,8 @@ jobs:
           if ! command -v python >/dev/null 2>&1; then
             sudo ln -sf "$(command -v python3)" /usr/local/bin/python
           fi
+          echo "=== aosp_k66 root ==="
+          ls -la aosp_k66
 
       - name: Generate build.config and build with Kleaf
         run: |
