@@ -84,13 +84,12 @@ jobs:
             rsync -a samsung_src/vendor/mediatek/kernel_modules/ vendor/mediatek/kernel_modules/
           fi
 
+          # Also expose vendor/mediatek/kernel_modules inside aosp_k66/ for Bazel package resolution
+          mkdir -p aosp_k66/vendor/mediatek
+          ln -sfn "$GITHUB_WORKSPACE/vendor/mediatek/kernel_modules" aosp_k66/vendor/mediatek/kernel_modules
+
           # 5. Wire up Samsung/MTK WORKSPACE so @@mgk_info resolves
-          echo "=== Searching for mgk_info ==="
-          grep -rn "mgk_info" samsung_src/kernel/build/ samsung_src/kernel/kernel_device_modules-6.6/kernel/kleaf/ 2>/dev/null | head -n 20 || true
           if [ -e samsung_src/kernel/WORKSPACE ] || [ -L samsung_src/kernel/WORKSPACE ]; then
-            echo "=== Samsung WORKSPACE target ==="
-            readlink -f samsung_src/kernel/WORKSPACE || true
-            cat samsung_src/kernel/WORKSPACE || true
             cp -fL samsung_src/kernel/WORKSPACE aosp_k66/WORKSPACE
           fi
 
@@ -98,10 +97,8 @@ jobs:
             sudo ln -sf "$(command -v python3)" /usr/local/bin/python
           fi
 
-          echo "=== aosp_k66/build ==="
-          ls -la aosp_k66/build
-          echo "=== vendor/mediatek/kernel_modules ==="
-          ls -la vendor/mediatek/kernel_modules
+          echo "=== aosp_k66/vendor/mediatek ==="
+          ls -la aosp_k66/vendor/mediatek
 
       - name: Generate build.config and build with Kleaf
         run: |
