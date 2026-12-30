@@ -1,0 +1,105 @@
+name: Phase 2 - Samsung MT6768 6.6 Unmodified Build (No Flash)
+
+on:
+  workflow_dispatch:
+    inputs:
+      defconfig_overlays:
+        description: 'Defconfig overlays'
+        required: false
+        default: 'mt6768_overlay.config S96818AA1.config S96818AA1_debug.config'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+
+    steps:
+      - name: Free disk space for AOSP + Kleaf
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          swap-storage: true
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl flex git \
+            libelf-dev libssl-dev lz4 python-is-python3 \
+            tar unzip wget zip rsync cpio
+
+      - name: Checkout Samsung MT6768 6.6 source
+        uses: actions/checkout@v4
+        with:
+          path: samsung_src
+          fetch-depth: 1
+
+      - name: Install repo tool & sync AOSP common-android15-6.6
+        run: |
+          mkdir -p "$HOME/.local/bin" aosp_k66
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/.local/bin/repo"
+          chmod +x "$HOME/.local/bin/repo"
+          export PATH="$HOME/.local/bin:$PATH"
+          cd aosp_k66
+          repo init --depth=1 \
+            -u https://android.googlesource.com/kernel/manifest \
+            -b common-android15-6.6
+          repo sync -c -j$(nproc) --no-tags --no-clone-bundle
+
+      - name: Overlay Samsung kernel & vendor sources
+        run: |
+          # Replace/overlay Samsung kernel_device_modules-6.6 and vendor modules
+          rsync -a samsung_src/kernel/kernel_device_modules-6.6/ aosp_k66/kernel_device_modules-6.6/
+          mkdir -p aosp_k66/vendor/mediatek/kernel_modules
+          if [ -d samsung_src/kernel/vendor/mediatek/kernel_modules ]; then
+            rsync -a samsung_src/kernel/vendor/mediatek/kernel_modules/ aosp_k66/vendor/mediatek/kernel_modules/
+          elif [ -d samsung_src/vendor/mediatek/kernel_modules ]; then
+            rsync -a samsung_src/vendor/mediatek/kernel_modules/ aosp_k66/vendor/mediatek/kernel_modules/
+          fi
+          # Use python3 fallback if `python` is absent
+          if ! command -v python >/dev/null 2>&1; then
+            sudo ln -sf "$(command -v python3)" /usr/local/bin/python
+          fi
+
+      - name: Generate build.config and build with Kleaf
+        run: |
+          cd aosp_k66
+          export OVERLAYS="${{ github.event.inputs.defconfig_overlays || 'mt6768_overlay.config S96818AA1.config S96818AA1_debug.config' }}"
+          export OUT_DIR="$GITHUB_WORKSPACE/out/target/product/a05m/obj/KLEAF_OBJ"
+          export DIST_DIR="$OUT_DIR/dist"
+          export DEVICE_MODULES_DIR="kernel_device_modules-6.6"
+          export BUILD_CONFIG="$GITHUB_WORKSPACE/out/target/product/a05m/obj/KERNEL_OBJ/build.config"
+          export DEFCONFIG_OVERLAYS="$OVERLAYS"
+          export PROJECT="mgk_64_k66"
+          export MODE="user"
+          mkdir -p "$(dirname "$BUILD_CONFIG")" "$DIST_DIR"
+
+          python kernel_device_modules-6.6/scripts/gen_build_config.py \
+            --kernel-defconfig mediatek-bazel_defconfig \
+            --kernel-defconfig-overlays "$OVERLAYS" \
+            --kernel-build-config-overlays "" \
+            -m user \
+            -o "$BUILD_CONFIG"
+
+          set -o pipefail
+          ./kernel_device_modules-6.6/build.sh 2>&1 | tee "$GITHUB_WORKSPACE/kleaf_build.log"
+
+      - name: Collect Image, modules, dtb & logs
+        if: always()
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          cp -f "$GITHUB_WORKSPACE/kleaf_build.log" "$GITHUB_WORKSPACE/artifacts/" 2>/dev/null || true
+          find "$GITHUB_WORKSPACE/out" -type f \( -name "Image" -o -name "Image.gz" -o -name "*.dtb" -o -name "*.dtbo" -o -name "*.ko" -o -name "modules.load" \) \
+            -exec cp --parents -f {} "$GITHUB_WORKSPACE/artifacts/" \; 2>/dev/null || true
+
+      - name: Upload Phase 2 artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: samsung-mt6768-6.6-phase2
+          path: artifacts/
+          if-no-files-found: warn
