@@ -50,21 +50,40 @@ jobs:
             -b common-android15-6.6
           repo sync -c -j$(nproc) --no-tags --no-clone-bundle
 
-      - name: Overlay Samsung kernel-6.6, device modules & vendor sources
+      - name: Overlay Samsung kernel-6.6, build rules, device modules & vendor sources
         run: |
-          mkdir -p aosp_k66/kernel-6.6 aosp_k66/kernel_device_modules-6.6 aosp_k66/vendor/mediatek/kernel_modules
+          mkdir -p aosp_k66/kernel-6.6 aosp_k66/kernel_device_modules-6.6 vendor/mediatek/kernel_modules
+
+          # 1. Samsung core kernel-6.6
           rsync -a samsung_src/kernel-6.6/ aosp_k66/kernel-6.6/
+
+          # 2. MediaTek device modules
           rsync -a samsung_src/kernel/kernel_device_modules-6.6/ aosp_k66/kernel_device_modules-6.6/
+
+          # 3. MediaTek Bazel/Kleaf build rules (e.g. build/bazel_mgk_rules) without deleting AOSP build/kernel
+          for dir in build configs external tests; do
+            if [ -d "samsung_src/kernel/$dir" ]; then
+              mkdir -p "aosp_k66/$dir"
+              rsync -a "samsung_src/kernel/$dir/" "aosp_k66/$dir/"
+            fi
+          done
+
+          # 4. Vendor modules at ../vendor/mediatek/kernel_modules relative to aosp_k66/
           if [ -d samsung_src/kernel/vendor/mediatek/kernel_modules ]; then
-            rsync -a samsung_src/kernel/vendor/mediatek/kernel_modules/ aosp_k66/vendor/mediatek/kernel_modules/
-          elif [ -d samsung_src/vendor/mediatek/kernel_modules ]; then
-            rsync -a samsung_src/vendor/mediatek/kernel_modules/ aosp_k66/vendor/mediatek/kernel_modules/
+            rsync -a samsung_src/kernel/vendor/mediatek/kernel_modules/ vendor/mediatek/kernel_modules/
           fi
+          if [ -d samsung_src/vendor/mediatek/kernel_modules ]; then
+            rsync -a samsung_src/vendor/mediatek/kernel_modules/ vendor/mediatek/kernel_modules/
+          fi
+
           if ! command -v python >/dev/null 2>&1; then
             sudo ln -sf "$(command -v python3)" /usr/local/bin/python
           fi
-          echo "=== aosp_k66 root ==="
-          ls -la aosp_k66
+
+          echo "=== aosp_k66/build ==="
+          ls -la aosp_k66/build
+          echo "=== vendor/mediatek/kernel_modules ==="
+          ls -la vendor/mediatek/kernel_modules
 
       - name: Generate build.config and build with Kleaf
         run: |
