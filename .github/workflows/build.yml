@@ -60,11 +60,19 @@ jobs:
           # 2. MediaTek device modules
           rsync -a samsung_src/kernel/kernel_device_modules-6.6/ aosp_k66/kernel_device_modules-6.6/
 
-          # 3. MediaTek Bazel/Kleaf build rules (e.g. build/bazel_mgk_rules) without deleting AOSP build/kernel
+          # 3. Copy only missing entries (e.g. build/bazel_mgk_rules) without replacing AOSP dirs with symlinks
           for dir in build configs external tests; do
             if [ -d "samsung_src/kernel/$dir" ]; then
               mkdir -p "aosp_k66/$dir"
-              rsync -a "samsung_src/kernel/$dir/" "aosp_k66/$dir/"
+              for item in "samsung_src/kernel/$dir"/*; do
+                [ -e "$item" ] || [ -L "$item" ] || continue
+                base="$(basename "$item")"
+                if [ ! -e "aosp_k66/$dir/$base" ] && [ ! -L "aosp_k66/$dir/$base" ]; then
+                  cp -a "$item" "aosp_k66/$dir/$base"
+                else
+                  echo "Keeping AOSP aosp_k66/$dir/$base"
+                fi
+              done
             fi
           done
 
