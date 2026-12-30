@@ -50,7 +50,7 @@ jobs:
             -b common-android15-6.6
           repo sync -c -j$(nproc) --no-tags --no-clone-bundle
 
-      - name: Overlay Samsung kernel-6.6, build rules, device modules & vendor sources
+      - name: Overlay Samsung kernel-6.6, build rules, WORKSPACE, device modules & vendor sources
         run: |
           mkdir -p aosp_k66/kernel-6.6 aosp_k66/kernel_device_modules-6.6 vendor/mediatek/kernel_modules
 
@@ -82,6 +82,16 @@ jobs:
           fi
           if [ -d samsung_src/vendor/mediatek/kernel_modules ]; then
             rsync -a samsung_src/vendor/mediatek/kernel_modules/ vendor/mediatek/kernel_modules/
+          fi
+
+          # 5. Wire up Samsung/MTK WORKSPACE so @@mgk_info resolves
+          echo "=== Searching for mgk_info ==="
+          grep -rn "mgk_info" samsung_src/kernel/build/ samsung_src/kernel/kernel_device_modules-6.6/kernel/kleaf/ 2>/dev/null | head -n 20 || true
+          if [ -e samsung_src/kernel/WORKSPACE ] || [ -L samsung_src/kernel/WORKSPACE ]; then
+            echo "=== Samsung WORKSPACE target ==="
+            readlink -f samsung_src/kernel/WORKSPACE || true
+            cat samsung_src/kernel/WORKSPACE || true
+            cp -fL samsung_src/kernel/WORKSPACE aosp_k66/WORKSPACE
           fi
 
           if ! command -v python >/dev/null 2>&1; then
