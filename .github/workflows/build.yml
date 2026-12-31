@@ -116,10 +116,16 @@ jobs:
             sudo ln -sf "$(command -v python3)" /usr/local/bin/python
           fi
 
-          echo "=== kernel_device_modules-6.6/profile ==="
-          ls -la aosp_k66/kernel_device_modules-6.6/profile || true
-          echo "=== mtk_signing_key.pem check ==="
-          ls -la "$KEY_SRC" aosp_k66/kernel/kernel_device_modules-6.6/certs/mtk_signing_key.pem
+          echo "=== DIAG: MTK_SIP_EMIMPU_CONTROL definitions ==="
+          grep -rn "MTK_SIP_EMIMPU_CONTROL" samsung_src/kernel-6.6/include/ samsung_src/kernel/kernel_device_modules-6.6/include/ 2>/dev/null | head -n 20 || true
+          echo "=== DIAG: MT6358_AUXADC_RQST0 definitions ==="
+          grep -rn "MT6358_AUXADC_RQST0" samsung_src/kernel-6.6/include/ samsung_src/kernel/kernel_device_modules-6.6/include/ 2>/dev/null | head -n 20 || true
+          echo "=== DIAG: mt6358 headers in kernel-6.6 vs kernel_device_modules-6.6 ==="
+          ls -la aosp_k66/kernel-6.6/include/linux/mfd/mt6358/ 2>/dev/null || echo "missing in kernel-6.6"
+          ls -la aosp_k66/kernel_device_modules-6.6/include/linux/mfd/mt6358/ 2>/dev/null || echo "missing in kernel_device_modules-6.6"
+          echo "=== DIAG: emicen.c & mt635x-auxadc.c includes ==="
+          head -n 30 aosp_k66/kernel_device_modules-6.6/drivers/memory/mediatek/emi_legacy/emi_legacy_v1/emicen.c 2>/dev/null || true
+          head -n 35 aosp_k66/kernel_device_modules-6.6/drivers/iio/adc/mt635x-auxadc.c 2>/dev/null || true
 
       - name: Generate build.config and build with Kleaf
         run: |
@@ -152,6 +158,9 @@ jobs:
           cp -f "$GITHUB_WORKSPACE/kleaf_build.log" "$GITHUB_WORKSPACE/artifacts/" 2>/dev/null || true
           find "$GITHUB_WORKSPACE/out" -type f \( -name "Image" -o -name "Image.gz" -o -name "*.dtb" -o -name "*.dtbo" -o -name "*.ko" -o -name "modules.load" \) \
             -exec cp --parents -f {} "$GITHUB_WORKSPACE/artifacts/" \; 2>/dev/null || true
+          echo "=== Collected artifacts (Image / dtb / summary) ==="
+          find "$GITHUB_WORKSPACE/artifacts" -type f \( -name "Image" -o -name "Image.gz" -o -name "*.dtb" -o -name "*.dtbo" \) -ls || true
+          echo "Total .ko files: $(find "$GITHUB_WORKSPACE/artifacts" -type f -name '*.ko' | wc -l)"
 
       - name: Upload Phase 2 artifacts
         if: always()
