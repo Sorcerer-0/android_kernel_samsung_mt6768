@@ -97,8 +97,8 @@ jobs:
             sudo ln -sf "$(command -v python3)" /usr/local/bin/python
           fi
 
-          echo "=== aosp_k66/vendor/mediatek ==="
-          ls -la aosp_k66/vendor/mediatek
+          echo "=== kernel_device_modules-6.6/profile ==="
+          ls -la aosp_k66/kernel_device_modules-6.6/profile || true
 
       - name: Generate build.config and build with Kleaf
         run: |
@@ -111,6 +111,7 @@ jobs:
           export DEFCONFIG_OVERLAYS="$OVERLAYS"
           export PROJECT="mgk_64_k66"
           export MODE="user"
+          export SANDBOX="0"
           mkdir -p "$(dirname "$BUILD_CONFIG")" "$DIST_DIR"
 
           python kernel_device_modules-6.6/scripts/gen_build_config.py \
