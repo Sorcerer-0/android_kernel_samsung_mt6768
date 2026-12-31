@@ -112,20 +112,25 @@ jobs:
           cp -f "$KEY_SRC" aosp_k66/kernel/kernel_device_modules-6.6/certs/mtk_signing_key.pem
           cp -f "$KEY_SRC" "$GITHUB_WORKSPACE/kernel/kernel_device_modules-6.6/certs/mtk_signing_key.pem"
 
+          # 7. Ensure MediaTek-extended headers win over vanilla kernel-6.6 headers
+          for hdr in \
+            include/linux/soc/mediatek/mtk_sip_svc.h \
+            include/linux/mfd/mt6357/core.h \
+            include/linux/mfd/mt6357/registers.h \
+            include/linux/mfd/mt6358/core.h \
+            include/linux/mfd/mt6358/registers.h \
+            include/linux/mfd/mt6359p/core.h \
+            include/linux/mfd/mt6359p/registers.h; do
+            if [ -f "aosp_k66/kernel_device_modules-6.6/$hdr" ]; then
+              mkdir -p "$(dirname "aosp_k66/kernel-6.6/$hdr")"
+              cp -f "aosp_k66/kernel_device_modules-6.6/$hdr" "aosp_k66/kernel-6.6/$hdr"
+              echo "Overlaid MTK header: $hdr"
+            fi
+          done
+
           if ! command -v python >/dev/null 2>&1; then
             sudo ln -sf "$(command -v python3)" /usr/local/bin/python
           fi
-
-          echo "=== DIAG: MTK_SIP_EMIMPU_CONTROL definitions ==="
-          grep -rn "MTK_SIP_EMIMPU_CONTROL" samsung_src/kernel-6.6/include/ samsung_src/kernel/kernel_device_modules-6.6/include/ 2>/dev/null | head -n 20 || true
-          echo "=== DIAG: MT6358_AUXADC_RQST0 definitions ==="
-          grep -rn "MT6358_AUXADC_RQST0" samsung_src/kernel-6.6/include/ samsung_src/kernel/kernel_device_modules-6.6/include/ 2>/dev/null | head -n 20 || true
-          echo "=== DIAG: mt6358 headers in kernel-6.6 vs kernel_device_modules-6.6 ==="
-          ls -la aosp_k66/kernel-6.6/include/linux/mfd/mt6358/ 2>/dev/null || echo "missing in kernel-6.6"
-          ls -la aosp_k66/kernel_device_modules-6.6/include/linux/mfd/mt6358/ 2>/dev/null || echo "missing in kernel_device_modules-6.6"
-          echo "=== DIAG: emicen.c & mt635x-auxadc.c includes ==="
-          head -n 30 aosp_k66/kernel_device_modules-6.6/drivers/memory/mediatek/emi_legacy/emi_legacy_v1/emicen.c 2>/dev/null || true
-          head -n 35 aosp_k66/kernel_device_modules-6.6/drivers/iio/adc/mt635x-auxadc.c 2>/dev/null || true
 
       - name: Generate build.config and build with Kleaf
         run: |
