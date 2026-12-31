@@ -29,7 +29,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             bc bison build-essential ccache curl flex git \
-            libelf-dev libssl-dev lz4 python-is-python3 \
+            libelf-dev libssl-dev lz4 openssl python-is-python3 \
             tar unzip wget zip rsync cpio
 
       - name: Checkout Samsung MT6768 6.6 source
@@ -93,12 +93,33 @@ jobs:
             cp -fL samsung_src/kernel/WORKSPACE aosp_k66/WORKSPACE
           fi
 
+          # 6. Generate mtk_signing_key.pem if missing (required by certs/Makefile)
+          mkdir -p \
+            aosp_k66/kernel_device_modules-6.6/certs \
+            aosp_k66/kernel/kernel_device_modules-6.6/certs \
+            "$GITHUB_WORKSPACE/kernel/kernel_device_modules-6.6/certs"
+
+          KEY_SRC="aosp_k66/kernel_device_modules-6.6/certs/mtk_signing_key.pem"
+          if [ ! -f "$KEY_SRC" ]; then
+            openssl req -new -nodes -utf8 -sha256 -days 36500 -batch -x509 \
+              -subj "/CN=X6831-K66-Build/" \
+              -outform PEM \
+              -out "$KEY_SRC" \
+              -keyout /tmp/mtk_signing_key.key
+            cat /tmp/mtk_signing_key.key >> "$KEY_SRC"
+            rm -f /tmp/mtk_signing_key.key
+          fi
+          cp -f "$KEY_SRC" aosp_k66/kernel/kernel_device_modules-6.6/certs/mtk_signing_key.pem
+          cp -f "$KEY_SRC" "$GITHUB_WORKSPACE/kernel/kernel_device_modules-6.6/certs/mtk_signing_key.pem"
+
           if ! command -v python >/dev/null 2>&1; then
             sudo ln -sf "$(command -v python3)" /usr/local/bin/python
           fi
 
           echo "=== kernel_device_modules-6.6/profile ==="
           ls -la aosp_k66/kernel_device_modules-6.6/profile || true
+          echo "=== mtk_signing_key.pem check ==="
+          ls -la "$KEY_SRC" aosp_k66/kernel/kernel_device_modules-6.6/certs/mtk_signing_key.pem
 
       - name: Generate build.config and build with Kleaf
         run: |
