@@ -112,21 +112,21 @@ jobs:
           cp -f "$KEY_SRC" aosp_k66/kernel/kernel_device_modules-6.6/certs/mtk_signing_key.pem
           cp -f "$KEY_SRC" "$GITHUB_WORKSPACE/kernel/kernel_device_modules-6.6/certs/mtk_signing_key.pem"
 
-          # 7. Ensure MediaTek-extended headers win over vanilla kernel-6.6 headers
-          for hdr in \
-            include/linux/soc/mediatek/mtk_sip_svc.h \
-            include/linux/mfd/mt6357/core.h \
-            include/linux/mfd/mt6357/registers.h \
-            include/linux/mfd/mt6358/core.h \
-            include/linux/mfd/mt6358/registers.h \
-            include/linux/mfd/mt6359p/core.h \
-            include/linux/mfd/mt6359p/registers.h; do
-            if [ -f "aosp_k66/kernel_device_modules-6.6/$hdr" ]; then
-              mkdir -p "$(dirname "aosp_k66/kernel-6.6/$hdr")"
-              cp -f "aosp_k66/kernel_device_modules-6.6/$hdr" "aosp_k66/kernel-6.6/$hdr"
-              echo "Overlaid MTK header: $hdr"
-            fi
-          done
+          # 7. Overlay ALL MediaTek-extended headers into temporary kernel-6.6/include/
+          if [ -d aosp_k66/kernel_device_modules-6.6/include ]; then
+            rsync -a aosp_k66/kernel_device_modules-6.6/include/ aosp_k66/kernel-6.6/include/
+            echo "Overlaid all kernel_device_modules-6.6/include/ headers"
+          fi
+
+          # 8. Expose mt-plat headers under kernel-6.6/include/mt-plat/
+          if [ -d aosp_k66/kernel_device_modules-6.6/drivers/misc/mediatek/include/mt-plat ]; then
+            mkdir -p aosp_k66/kernel-6.6/include/mt-plat
+            rsync -a aosp_k66/kernel_device_modules-6.6/drivers/misc/mediatek/include/mt-plat/ aosp_k66/kernel-6.6/include/mt-plat/
+            echo "Overlaid mt-plat headers"
+          fi
+
+          echo "=== DIAG: mmevent_function.h location ==="
+          find samsung_src -name "mmevent_function.h" 2>/dev/null || true
 
           if ! command -v python >/dev/null 2>&1; then
             sudo ln -sf "$(command -v python3)" /usr/local/bin/python
